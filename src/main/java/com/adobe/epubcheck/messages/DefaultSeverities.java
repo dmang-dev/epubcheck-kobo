@@ -91,6 +91,9 @@ class DefaultSeverities implements Severities
     severities.put(MessageId.CSS_024, Severity.USAGE);
     severities.put(MessageId.CSS_025, Severity.USAGE);
     severities.put(MessageId.CSS_028, Severity.USAGE);
+    severities.put(MessageId.KOBO_001, Severity.WARNING);
+    severities.put(MessageId.KOBO_002, Severity.WARNING);
+    severities.put(MessageId.KOBO_003, Severity.USAGE);
 
     // HTML
     severities.put(MessageId.HTM_001, Severity.ERROR);

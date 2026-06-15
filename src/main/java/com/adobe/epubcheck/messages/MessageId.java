@@ -86,6 +86,11 @@ public enum MessageId implements Comparable<MessageId>
   CSS_025("CSS-025"),
   CSS_028("CSS-028"),
 
+  // Kobo / Adobe-RMSDK CSS compatibility warnings (unofficial fork addition)
+  KOBO_001("KOBO-001"),
+  KOBO_002("KOBO-002"),
+  KOBO_003("KOBO-003"),
+
   // Messages relating to xhtml markup
   HTM_001("HTM-001"),
   HTM_002("HTM-002"),

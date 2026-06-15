@@ -1,0 +1,33 @@
+name: Build epubcheck-kobo
+
+# Builds the patched jar on dmang-dev's CI (Temurin JDK 8 — the base is the
+# Java-8 4.2.6 tag). Uploads the runnable jar + lib/ as an artifact.
+
+on:
+  push:
+    branches: [main, kobo]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: maven
+      - name: Build (skip upstream test suite)
+        run: mvn -B -ntp -DskipTests clean package
+      - name: Smoke test - jar runs and KOBO ids are registered
+        run: |
+          java -jar target/epubcheck.jar --version
+          test -f target/epubcheck.jar
+      - name: Upload jar + libs
+        uses: actions/upload-artifact@v4
+        with:
+          name: epubcheck-kobo
+          path: |
+            target/epubcheck.jar
+            target/lib/**

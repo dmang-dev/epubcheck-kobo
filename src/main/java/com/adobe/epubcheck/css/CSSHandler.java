@@ -53,6 +53,13 @@ public class CSSHandler implements CssContentHandler, CssErrorHandler
   boolean hasFontFaceDeclarations = false;
   boolean inKeyFrames = false;
   CssAtRule atRule = null;
+
+  // Kobo / Adobe-RMSDK fork: empty @media/@supports tracking
+  boolean inMediaOrSupports = false;
+  boolean mediaHasContent = false;
+  int mediaLine = 0;
+  int mediaCol = 0;
+  String mediaStr = "";
   
   // properties the must be declared on the related OPF item
   final Set<ITEM_PROPERTIES> detectedProperties = EnumSet.noneOf(ITEM_PROPERTIES.class);
@@ -89,6 +96,14 @@ public class CSSHandler implements CssContentHandler, CssErrorHandler
 
 
   static final Pattern invalidTokenStringFinder = Pattern.compile("Token '[0-9]+%' not allowed here");
+
+  // --- Kobo / Adobe-RMSDK CSS compatibility checks (unofficial fork) ---
+  // Modern value functions legacy RMSDK can't parse (drops the whole stylesheet).
+  static final Pattern KOBO_FUNC = Pattern.compile(
+      "(?:-(?:webkit|moz|o|ms)-)?(calc|min|max|clamp|var|env)\\s*\\(", Pattern.CASE_INSENSITIVE);
+  // Viewport length units (vw/vh/vmin/vmax) — unreliable; crash Kobo when in a margin.
+  static final Pattern KOBO_VIEWPORT = Pattern.compile(
+      "(?<![\\w.#])-?\\d*\\.?\\d+(?:[eE][+-]?\\d+)?(?:vw|vh|vmin|vmax)\\b", Pattern.CASE_INSENSITIVE);
 
   @Override
   public void error(CssException e) throws
@@ -172,6 +187,14 @@ public class CSSHandler implements CssContentHandler, CssErrorHandler
     {
       inKeyFrames=true;
     }
+    else if (ruleName.equals("@media") || ruleName.equals("@supports"))
+    {
+      inMediaOrSupports = true;
+      mediaHasContent = false;
+      mediaLine = atRule.getLocation().getLine();
+      mediaCol = atRule.getLocation().getColumn();
+      mediaStr = atRule.toCssString();
+    }
   }
 
   @Override
@@ -191,12 +214,24 @@ public class CSSHandler implements CssContentHandler, CssErrorHandler
     {
       inKeyFrames = false;
     }
+    if (inMediaOrSupports)
+    {
+      inMediaOrSupports = false;
+      if (!mediaHasContent)
+      {
+        report.message(MessageId.KOBO_003, EPUBLocation.create(path, mediaLine, mediaCol, mediaStr));
+      }
+    }
     atRule = null;
   }
 
   @Override
   public void selectors(List<CssSelector> selectors)
   {
+    if (inMediaOrSupports)
+    {
+      mediaHasContent = true;
+    }
   }
 
   @Override
@@ -215,6 +250,32 @@ public class CSSHandler implements CssContentHandler, CssErrorHandler
     if (propertyName == null)
     {
       return;
+    }
+
+    if (inMediaOrSupports)
+    {
+      mediaHasContent = true;
+    }
+
+    // Kobo / Adobe-RMSDK compatibility warnings (unofficial fork addition).
+    {
+      String declStr = declaration.toCssString();
+      Matcher kfm = KOBO_FUNC.matcher(declStr);
+      while (kfm.find())
+      {
+        report.message(MessageId.KOBO_001,
+            getCorrectedEPUBLocation(path, declaration.getLocation().getLine(),
+                declaration.getLocation().getColumn(), declStr),
+            kfm.group(1).toLowerCase() + "()");
+      }
+      if ((propertyName.equals("margin") || propertyName.startsWith("margin-"))
+          && KOBO_VIEWPORT.matcher(declStr).find())
+      {
+        report.message(MessageId.KOBO_002,
+            getCorrectedEPUBLocation(path, declaration.getLocation().getLine(),
+                declaration.getLocation().getColumn(), declStr),
+            propertyName);
+      }
     }
 
     if (propertyName.equals("position"))
